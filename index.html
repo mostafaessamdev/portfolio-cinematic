@@ -45,10 +45,10 @@ h1,h2,h3,p{margin:0}
 .shafts{position:fixed;inset:0;z-index:2;pointer-events:none;mix-blend-mode:screen;opacity:.8;
   background:conic-gradient(from 200deg at 62% 18%,transparent 0deg,rgba(168,85,247,.10) 8deg,transparent 16deg),
              conic-gradient(from 190deg at 40% 8%,transparent 0deg,rgba(34,211,238,.10) 7deg,transparent 14deg)}
-.fogband{position:fixed;inset:auto 0 30% 0;height:48%;z-index:2;pointer-events:none;mix-blend-mode:screen;opacity:.55;filter:blur(16px);
+.fogband{position:fixed;inset:auto 0 30% 0;height:48%;z-index:2;pointer-events:none;mix-blend-mode:screen;opacity:.5;filter:blur(9px);
   background:radial-gradient(58% 50% at 28% 62%,rgba(126,206,238,.13),transparent 70%),
              radial-gradient(54% 46% at 74% 38%,rgba(168,85,247,.12),transparent 72%);
-  animation:fogdrift 38s ease-in-out infinite alternate}
+  animation:fogdrift 38s ease-in-out infinite alternate;will-change:transform}
 @keyframes fogdrift{0%{transform:translate3d(-4%,1%,0) scale(1.06)}100%{transform:translate3d(5%,-3%,0) scale(1.18)}}
 .vig{position:fixed;inset:0;z-index:3;pointer-events:none;
   background:radial-gradient(125% 95% at 50% 42%,transparent 52%,rgba(2,3,7,.58) 100%)}
@@ -69,7 +69,7 @@ section[id]{scroll-margin-top:84px}
 
 /* header */
 .bar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:12px;
-  padding:12px 20px;backdrop-filter:blur(12px);background:linear-gradient(180deg,rgba(5,7,13,.85),rgba(5,7,13,0))}
+  padding:12px 20px;backdrop-filter:blur(7px);background:linear-gradient(180deg,rgba(5,7,13,.85),rgba(5,7,13,0))}
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
 .brand b{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(135deg,var(--cy),var(--vi));color:#04121a;font-size:11px}
 .nav{display:none;gap:20px;margin-inline-start:auto}
@@ -313,7 +313,7 @@ else{
 var renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false,alpha:true,powerPreference:'high-performance'});}catch(e){canvas.style.display='none';}
 if(renderer){
-var DPR=Math.min(window.devicePixelRatio||1,isPhone?1.7:2);
+var DPR=Math.min(window.devicePixelRatio||1,isPhone?1.3:1.5);
 renderer.setPixelRatio(DPR); renderer.setSize(W,H,false); renderer.setClearColor(0x000000,0);
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.95;
 
@@ -438,7 +438,7 @@ var disc=new THREE.Mesh(new THREE.PlaneGeometry(6.2,6.2),discMat);
 disc.rotation.x=-Math.PI/2; disc.position.y=-2.15; scene.add(disc);
 
 /* particle field: custom shader */
-var PCOUNT=isPhone?380:820;
+var PCOUNT=isPhone?170:380;
 var pGeo=new THREE.BufferGeometry();
 var pPos=new Float32Array(PCOUNT*3), pSeed=new Float32Array(PCOUNT);
 for(var i=0;i<PCOUNT;i++){pPos[i*3]=(Math.random()-.5)*18;pPos[i*3+1]=(Math.random()-.5)*12;pPos[i*3+2]=(Math.random()-.5)*16;pSeed[i]=Math.random();}
@@ -457,7 +457,7 @@ var pMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uDpr:{value:DPR}},t
 var points=new THREE.Points(pGeo,pMat); scene.add(points);
 
 /* ---- bloom ---- */
-var bloomOn=true;
+var bloomOn=/[?&]fx=1/.test(location.search);
 var rtScene=new THREE.WebGLRenderTarget(Math.floor(W*DPR),Math.floor(H*DPR),{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true});
 var bw=Math.max(2,Math.floor(W*DPR/2)),bh=Math.max(2,Math.floor(H*DPR/2));
 var ro={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false};
@@ -533,12 +533,27 @@ function frame(now){
   if(frames===40&&!adapted){
     adapted=true;
     var fps=40000/(now-fpsT);
-    if(fps<40){ bloomOn=false; renderer.setPixelRatio(1); points.visible=false; }
-    else if(fps<52){ bloomOn=false; }
+    if(fps<45){ bloomOn=false; DPR=1; renderer.setPixelRatio(DPR); points.visible=false; }
+    else if(fps<56){ bloomOn=false; if(DPR>1.15){ DPR=1.15; renderer.setPixelRatio(DPR); } }
   }
   if(running&&!reduce) requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+var dbg=null,dbgN=0,dbgT=0,dbgFps=0;
+if(/[?&]debug=1/.test(location.search)){
+  dbg=document.createElement('div');
+  dbg.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:600 10px/1.45 ui-monospace,Menlo,monospace;color:#9fe8ff;background:rgba(4,10,18,.72);border:1px solid rgba(34,211,238,.35);border-radius:7px;padding:6px 8px;pointer-events:none;white-space:pre';
+  document.body.appendChild(dbg);
+}
+function dbgTick(now){
+  if(!dbg) return;
+  dbgN++;
+  if(now-dbgT>900){ dbgFps=Math.round(dbgN*1000/(now-dbgT)); dbgN=0; dbgT=now;
+    dbg.textContent='fps '+dbgFps+'\ndpr '+DPR.toFixed(2)+'\nbloom '+(bloomOn?'on':'off')+'\npoints '+(points.visible?PCOUNT:0)+'\narm '+(window.__armOn?'on':'idle');
+  }
+  requestAnimationFrame(dbgTick);
+}
+if(dbg) requestAnimationFrame(dbgTick);
 window.addEventListener('scroll',function(){
   if(running||document.hidden||reduce) return;
   var d=document.documentElement.scrollHeight-H;
@@ -581,8 +596,8 @@ document.addEventListener('visibilitychange',function(){
     }catch(e){ return null; }
   }
   function build(){
-    var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
-    R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+    var R=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true,powerPreference:'high-performance'});
+    R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.3));
     R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.15;
     var S=new THREE.Scene();
     S.fog=new THREE.FogExp2(0x05080f,.075);
@@ -676,8 +691,8 @@ document.addEventListener('visibilitychange',function(){
     var r=cv.getBoundingClientRect(), vh=window.innerHeight;
     var p=1-(r.top+r.height/2)/(vh*0.75);
     tprog=Math.max(0,Math.min(1,p));
-    if(r.top<vh&&r.bottom>0){ if(!started) start(); if(!run){ run=true; last=performance.now(); requestAnimationFrame(loop);} }
-    else run=false;
+    if(r.top<vh+240&&r.bottom>-240){ window.__armOn=true; if(!started) start(); if(!run){ run=true; last=performance.now(); requestAnimationFrame(loop);} }
+    else { run=false; window.__armOn=false; }
   }
   window.addEventListener('scroll',measure,{passive:true});
   window.addEventListener('resize',function(){ size(); measure(); },{passive:true});
@@ -693,4 +708,4 @@ new Response(new Blob([arr]).stream().pipeThrough(new DecompressionStream('gzip'
 })();
 </script>
 </body>
-  </html>
+         </html>
