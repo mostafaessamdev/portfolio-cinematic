@@ -309,6 +309,28 @@ var scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x03050a,0.055);
 var camera=new THREE.PerspectiveCamera(42,W/H,0.1,90);
 
+/* studio environment so the machined parts read as metal, not black */
+(function(){
+  try{
+    var ec=document.createElement('canvas'); ec.width=128; ec.height=64;
+    var ex=ec.getContext('2d');
+    var g=ex.createLinearGradient(0,0,0,64);
+    g.addColorStop(0,'#0b1a2c'); g.addColorStop(.42,'#2a6f8f'); g.addColorStop(.55,'#8fdcef');
+    g.addColorStop(.63,'#123049'); g.addColorStop(1,'#0a0716');
+    ex.fillStyle=g; ex.fillRect(0,0,128,64);
+    var rg=ex.createRadialGradient(98,24,2,98,24,28);
+    rg.addColorStop(0,'rgba(200,250,255,1)'); rg.addColorStop(1,'rgba(200,250,255,0)');
+    ex.fillStyle=rg; ex.fillRect(58,0,70,60);
+    var rg2=ex.createRadialGradient(22,42,2,22,42,26);
+    rg2.addColorStop(0,'rgba(168,85,247,.85)'); rg2.addColorStop(1,'rgba(168,85,247,0)');
+    ex.fillStyle=rg2; ex.fillRect(0,16,56,48);
+    var et=new THREE.CanvasTexture(ec); et.mapping=THREE.EquirectangularReflectionMapping;
+    var pg=new THREE.PMREMGenerator(renderer);
+    scene.environment=pg.fromEquirectangular(et).texture;
+    pg.dispose(); et.dispose();
+  }catch(e){}
+})();
+
 scene.add(new THREE.AmbientLight(0x16324a,1.5));
 var key=new THREE.DirectionalLight(0x2ad4f0,2.6); key.position.set(3.5,5,4.5); scene.add(key);
 var fill=new THREE.DirectionalLight(0x9be4ff,1.2); fill.position.set(-4,2,5); scene.add(fill);
@@ -357,13 +379,13 @@ var shellMat=new THREE.ShaderMaterial({
 var shell=new THREE.Mesh(new THREE.IcosahedronGeometry(0.99,3),shellMat); coreGroup.add(shell);
 
 /* gimbal rings with mechanical segments */
-var ringMatA=new THREE.MeshStandardMaterial({color:0x16202c,metalness:.92,roughness:.35,flatShading:true});
+var ringMatA=new THREE.MeshStandardMaterial({color:0x36495f,metalness:.9,roughness:.24});
 var glowCyan=new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x22d3ee,emissiveIntensity:2.6,metalness:.2,roughness:.4});
 var glowViolet=new THREE.MeshStandardMaterial({color:0xa855f7,emissive:0xa855f7,emissiveIntensity:2.2,metalness:.2,roughness:.4});
 function makeRing(R,tube,seg,mat,blocks){
   var g=new THREE.Group();
   var band=new THREE.Mesh(new THREE.TorusGeometry(R,tube,10,seg),mat); g.add(band);
-  var lip=new THREE.Mesh(new THREE.TorusGeometry(R,tube*1.9,4,seg),new THREE.MeshStandardMaterial({color:0x0a1219,metalness:.9,roughness:.5,flatShading:true})); g.add(lip);
+  var lip=new THREE.Mesh(new THREE.TorusGeometry(R,tube*1.9,4,seg),new THREE.MeshStandardMaterial({color:0x18242f,metalness:.9,roughness:.4})); g.add(lip);
   for(var i=0;i<blocks;i++){
     var b=new THREE.Mesh(new THREE.BoxGeometry(.19,.13,.26),ringMatA);
     var a=i/blocks*Math.PI*2;
@@ -510,7 +532,7 @@ document.addEventListener('visibilitychange',function(){
   else if(!reduce){running=true;last=performance.now();requestAnimationFrame(frame);}
 });
 }}
-/* ---- second 3D moment: robot arm beside the projects ---- */
+/* ---- second 3D moment: machined robot arm beside the projects ---- */
 (function(){
   var cv=document.getElementById('gl2'); if(!cv) return;
   var A=null, run=false, started=false, prog=0, tprog=0, last=0;
@@ -519,54 +541,115 @@ document.addEventListener('visibilitychange',function(){
     var w=cv.clientWidth||360, h=cv.clientHeight||280;
     A.R.setSize(w,h,false); A.C.aspect=w/h; A.C.updateProjectionMatrix();
   }
+  function env(R){
+    try{
+      var ec=document.createElement('canvas'); ec.width=128; ec.height=64;
+      var ex=ec.getContext('2d');
+      var g=ex.createLinearGradient(0,0,0,64);
+      g.addColorStop(0,'#0d2136'); g.addColorStop(.40,'#2f7f9e'); g.addColorStop(.54,'#9ee6f7');
+      g.addColorStop(.62,'#14344b'); g.addColorStop(1,'#0a0716');
+      ex.fillStyle=g; ex.fillRect(0,0,128,64);
+      var rg=ex.createRadialGradient(100,24,2,100,24,30);
+      rg.addColorStop(0,'rgba(200,250,255,1)'); rg.addColorStop(1,'rgba(200,250,255,0)');
+      ex.fillStyle=rg; ex.fillRect(58,0,70,60);
+      var rg2=ex.createRadialGradient(24,40,2,24,40,26);
+      rg2.addColorStop(0,'rgba(168,85,247,.9)'); rg2.addColorStop(1,'rgba(168,85,247,0)');
+      ex.fillStyle=rg2; ex.fillRect(0,18,60,46);
+      var et=new THREE.CanvasTexture(ec); et.mapping=THREE.EquirectangularReflectionMapping;
+      var pg=new THREE.PMREMGenerator(R);
+      var out=pg.fromEquirectangular(et).texture;
+      pg.dispose(); et.dispose();
+      return out;
+    }catch(e){ return null; }
+  }
   function build(){
-    var R=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true,powerPreference:'high-performance'});
-    R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
-    R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.0;
+    var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+    R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.7));
+    R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.15;
     var S=new THREE.Scene();
-    var C=new THREE.PerspectiveCamera(36,1.3,0.1,60);
-    S.add(new THREE.AmbientLight(0x1b2a3f,1.5));
-    var k=new THREE.DirectionalLight(0x2ad4f0,2.0); k.position.set(3,5,4); S.add(k);
-    var f=new THREE.DirectionalLight(0x9be4ff,.8); f.position.set(-4,2,5); S.add(f);
-    var p=new THREE.PointLight(0xa855f7,16,14); p.position.set(-2.4,1.4,2.6); S.add(p);
-    var metal=new THREE.MeshStandardMaterial({color:0x1b2635,metalness:.96,roughness:.28});
-    var dark=new THREE.MeshStandardMaterial({color:0x0f1720,metalness:.85,roughness:.4});
-    var cy=new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x22d3ee,emissiveIntensity:1.8,metalness:.2,roughness:.4});
-    var vi=new THREE.MeshStandardMaterial({color:0xa855f7,emissive:0xa855f7,emissiveIntensity:1.5,metalness:.2,roughness:.4});
+    S.fog=new THREE.FogExp2(0x05080f,.075);
+    var e=env(R); if(e) S.environment=e;
+    var C=new THREE.PerspectiveCamera(34,1.3,0.1,60);
+    S.add(new THREE.AmbientLight(0x1b2a3f,1.2));
+    var k=new THREE.DirectionalLight(0x7fe6ff,2.6); k.position.set(3.2,5,4); S.add(k);
+    var f=new THREE.DirectionalLight(0x9be4ff,1.1); f.position.set(-4,2,5); S.add(f);
+    var p=new THREE.PointLight(0xa855f7,18,14); p.position.set(-2.4,1.6,2.6); S.add(p);
+    var p2=new THREE.PointLight(0x22d3ee,14,12); p2.position.set(2.2,-.4,2.2); S.add(p2);
+
+    var metal=new THREE.MeshStandardMaterial({color:0x33465c,metalness:.92,roughness:.26});
+    var plate=new THREE.MeshStandardMaterial({color:0x1a2534,metalness:.85,roughness:.42});
+    var dark=new THREE.MeshStandardMaterial({color:0x0e1620,metalness:.7,roughness:.5});
+    var cy=new THREE.MeshStandardMaterial({color:0x22d3ee,emissive:0x22d3ee,emissiveIntensity:2.6,metalness:.1,roughness:.35});
+    var vi=new THREE.MeshStandardMaterial({color:0xa855f7,emissive:0xa855f7,emissiveIntensity:2.2,metalness:.1,roughness:.35});
+
+    function ring(r,t,mat,parent,y,rot){
+      var m=new THREE.Mesh(new THREE.TorusGeometry(r,t,10,44),mat);
+      m.rotation.x=Math.PI/2; m.position.y=y; parent.add(m); return m;
+    }
+    function servo(r,h,parent,y){
+      var g=new THREE.Group(); g.position.y=y; parent.add(g);
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,28),metal));
+      ring(r*1.12,.018,cy,g,h/2);
+      ring(r*1.12,.018,cy,g,-h/2);
+      return g;
+    }
+
     var rig=new THREE.Group(); S.add(rig);
-    var base=new THREE.Mesh(new THREE.CylinderGeometry(.62,.78,.16,40),dark); base.position.y=.08; rig.add(base);
-    var br=new THREE.Mesh(new THREE.TorusGeometry(.6,.028,8,48),cy); br.rotation.x=Math.PI/2; br.position.y=.17; rig.add(br);
-    var col=new THREE.Mesh(new THREE.CylinderGeometry(.25,.34,.44,28),metal); col.position.y=.4; rig.add(col);
-    var yaw=new THREE.Group(); yaw.position.y=.64; rig.add(yaw);
-    yaw.add(new THREE.Mesh(new THREE.SphereGeometry(.22,26,20),cy));
-    var upper=new THREE.Group(); yaw.add(upper);
-    var um=new THREE.Mesh(new THREE.BoxGeometry(.19,.98,.19),metal); um.position.y=.5; upper.add(um);
-    var us=new THREE.Mesh(new THREE.BoxGeometry(.05,.92,.05),vi); us.position.set(.115,.5,0); upper.add(us);
+    var base=new THREE.Mesh(new THREE.CylinderGeometry(.58,.76,.16,44),plate); base.position.y=.08; rig.add(base);
+    ring(.58,.022,cy,rig,.165);
+    var hub=new THREE.Mesh(new THREE.CylinderGeometry(.34,.44,.34,32),metal); hub.position.y=.32; rig.add(hub);
+    ring(.35,.016,vi,rig,.49);
+
+    var yaw=new THREE.Group(); yaw.position.y=.52; rig.add(yaw);
+    var turret=new THREE.Mesh(new THREE.SphereGeometry(.26,30,22),metal); turret.position.y=.06; yaw.add(turret);
+    ring(.235,.02,cy,yaw,.24);
+
+    var upper=new THREE.Group(); upper.position.y=.2; yaw.add(upper);
+    var uArm=new THREE.Mesh(new THREE.CylinderGeometry(.115,.145,.98,24),metal); uArm.position.y=.5; upper.add(uArm);
+    var uPlate=new THREE.Mesh(new THREE.BoxGeometry(.2,.62,.055),plate); uPlate.position.set(0,.5,.11); upper.add(uPlate);
+    var uGlow=new THREE.Mesh(new THREE.BoxGeometry(.035,.5,.02),vi); uGlow.position.set(0,.5,.142); upper.add(uGlow);
+    servo(.15,.16,upper,.06);
+
     var elbow=new THREE.Group(); elbow.position.y=1.0; upper.add(elbow);
-    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(.155,22,16),cy));
-    var fm=new THREE.Mesh(new THREE.BoxGeometry(.155,.82,.155),metal); fm.position.y=.42; elbow.add(fm);
-    var wrist=new THREE.Group(); wrist.position.y=.84; elbow.add(wrist);
-    wrist.add(new THREE.Mesh(new THREE.SphereGeometry(.11,20,14),vi));
-    var palm=new THREE.Mesh(new THREE.BoxGeometry(.3,.09,.2),metal); palm.position.y=.09; wrist.add(palm);
-    var f1=new THREE.Mesh(new THREE.BoxGeometry(.05,.26,.05),cy); f1.position.set(-.11,.23,0); wrist.add(f1);
-    var f2=new THREE.Mesh(new THREE.BoxGeometry(.05,.26,.05),cy); f2.position.set(.11,.23,0); wrist.add(f2);
-    var disc=new THREE.Mesh(new THREE.RingGeometry(.9,1.35,64),new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:.12,side:THREE.DoubleSide}));
-    disc.rotation.x=-Math.PI/2; disc.position.y=.01; rig.add(disc);
-    rig.position.set(-.15,-1.5,0);
-    C.position.set(0,.55,5.2); C.lookAt(0,.45,0);
-    A={R:R,S:S,C:C,rig:rig,yaw:yaw,upper:upper,elbow:elbow,wrist:wrist};
+    var el=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.22,26),plate); el.rotation.z=Math.PI/2; elbow.add(el);
+    ring(.175,.016,cy,elbow,.0);
+
+    var fore=new THREE.Group(); fore.position.y=.06; elbow.add(fore);
+    var fArm=new THREE.Mesh(new THREE.CylinderGeometry(.092,.115,.82,22),metal); fArm.position.y=.44; fore.add(fArm);
+    var fPlate=new THREE.Mesh(new THREE.BoxGeometry(.16,.5,.05),plate); fPlate.position.set(0,.44,.09); fore.add(fPlate);
+
+    var wrist=new THREE.Group(); wrist.position.y=.88; fore.add(wrist);
+    var wr=new THREE.Mesh(new THREE.SphereGeometry(.13,24,18),plate); wrist.add(wr);
+    ring(.14,.014,vi,wrist,.0);
+    var palm=new THREE.Mesh(new THREE.BoxGeometry(.3,.1,.22),metal); palm.position.y=.14; wrist.add(palm);
+    var f1=new THREE.Mesh(new THREE.BoxGeometry(.055,.24,.07),metal); f1.position.set(-.1,.28,0); wrist.add(f1);
+    var f2=new THREE.Mesh(new THREE.BoxGeometry(.055,.24,.07),metal); f2.position.set(.1,.28,0); wrist.add(f2);
+    var tip1=new THREE.Mesh(new THREE.BoxGeometry(.05,.03,.06),cy); tip1.position.set(-.1,.395,0); wrist.add(tip1);
+    var tip2=new THREE.Mesh(new THREE.BoxGeometry(.05,.03,.06),cy); tip2.position.set(.1,.395,0); wrist.add(tip2);
+
+    var disc=new THREE.Mesh(new THREE.RingGeometry(.95,1.5,64),new THREE.MeshBasicMaterial({color:0x22d3ee,transparent:true,opacity:.14,side:THREE.DoubleSide}));
+    disc.rotation.x=-Math.PI/2; disc.position.y=.012; rig.add(disc);
+    var halo=new THREE.Mesh(new THREE.RingGeometry(.62,.66,64),new THREE.MeshBasicMaterial({color:0xa855f7,transparent:true,opacity:.3,side:THREE.DoubleSide}));
+    halo.rotation.x=-Math.PI/2; halo.position.y=.013; rig.add(halo);
+
+    rig.position.set(-.06,-.80,0);
+    rig.scale.setScalar(.85);
+    C.position.set(0,.32,5.4); C.lookAt(0,.30,0);
+    A={R:R,S:S,C:C,rig:rig,yaw:yaw,upper:upper,elbow:elbow,wrist:wrist,f1:f1,f2:f2};
     size();
   }
   function loop(now){
     if(!run||!A) return;
     var dt=Math.min(.05,(now-last)/1000)||0; last=now;
     var t=now/1000;
-    prog+=(tprog-prog)*.07;
-    A.yaw.rotation.y=-.55+prog*1.25+Math.sin(t*.6)*.06;
-    A.upper.rotation.x=-.35+prog*.5+Math.sin(t*.45)*.03;
-    A.elbow.rotation.x=1.25-prog*.95+Math.sin(t*.55)*.04;
-    A.wrist.rotation.x=-.55+prog*.35;
-    A.wrist.rotation.z=Math.sin(t*.4)*.1;
+    prog+=(tprog-prog)*.06;
+    A.yaw.rotation.y=-.6+prog*1.3+Math.sin(t*.55)*.07;
+    A.upper.rotation.x=-.38+prog*.55+Math.sin(t*.42)*.035;
+    A.elbow.rotation.x=1.3-prog*1.0+Math.sin(t*.5)*.045;
+    A.wrist.rotation.x=-.6+prog*.4;
+    A.wrist.rotation.z=Math.sin(t*.38)*.12;
+    var gr=.16+Math.sin(t*.9)*.05;
+    A.f1.position.x=-.1-gr*.35; A.f2.position.x=.1+gr*.35;
     A.R.render(A.S,A.C);
     requestAnimationFrame(loop);
   }
