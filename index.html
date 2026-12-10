@@ -332,7 +332,7 @@ coreGroup.add(edges);
 /* energy shell: custom shader */
 var shellU={uTime:{value:0},uA:{value:new THREE.Color(0x22d3ee)},uB:{value:new THREE.Color(0xa855f7)}};
 var shellMat=new THREE.ShaderMaterial({
-  uniforms:shellU, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.FrontSide,
+  uniforms:shellU, transparent:true, depthWrite:false, blending:THREE.NormalBlending, side:THREE.FrontSide,
   vertexShader:[
    'uniform float uTime; varying vec3 vN; varying vec3 vP; varying float vD;',
    'float n(vec3 p){return sin(p.x*2.1+uTime*0.9)*sin(p.y*2.4-uTime*0.7)*sin(p.z*2.7+uTime*0.5);}',
@@ -350,8 +350,8 @@ var shellMat=new THREE.ShaderMaterial({
    '  float scan=0.5+0.5*sin(vP.y*26.0-uTime*4.5);',
    '  float band=smoothstep(0.15,0.75,vD);',
    '  vec3 col=mix(uA,uB,fres*0.85+vD*0.25);',
-   '  float a=(fres*0.95+scan*0.10+band*0.10);',
-   '  gl_FragColor=vec4(col*(0.6+fres*1.8),a);',
+   '  float a=(fres*0.85+scan*0.08+band*0.06)*0.62;',
+   '  gl_FragColor=vec4(col*(0.45+fres*1.15),a);',
    '}'].join('\n')
 });
 var shell=new THREE.Mesh(new THREE.IcosahedronGeometry(0.99,3),shellMat); coreGroup.add(shell);
@@ -592,4 +592,4 @@ new Response(new Blob([arr]).stream().pipeThrough(new DecompressionStream('gzip'
 })();
 </script>
 </body>
-</html>
+          </html>
